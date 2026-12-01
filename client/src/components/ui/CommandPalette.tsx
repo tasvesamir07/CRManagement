@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { Command, CommandInput, CommandList, CommandEmpty, CommandGroup, CommandItem, CommandSeparator } from 'cmdk';
+import { Command, CommandInput, CommandList, CommandEmpty, CommandGroup, CommandItem } from 'cmdk';
 import { Search, Zap, BookOpen, Megaphone, Settings, HelpCircle, Keyboard, ArrowRight, Home, Users, FileText, Clock, Calendar, LogOut, Moon, Sun, Palette, Bell, Shield, Database, Wifi, WifiOff } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import useDashboardTheme from '../../hooks/useDashboardTheme';
@@ -13,6 +13,12 @@ interface CommandItem {
   keywords?: string[];
 }
 
+/**
+ * Command Palette (⌘K / Ctrl+K)
+ *
+ * Renders as a centered modal overlay with backdrop when open.
+ * Never renders inline — conditionally mounted via `isOpen`.
+ */
 export const CommandPalette = () => {
   const [isOpen, setIsOpen] = useState(false);
   const [selectedTheme, setSelectedTheme] = useState<'light' | 'dark' | 'system'>('system');
@@ -20,21 +26,21 @@ export const CommandPalette = () => {
   const { theme, toggleTheme, setTheme } = useDashboardTheme();
   const inputRef = useRef<HTMLInputElement>(null);
 
-  // Keyboard shortcut to open palette (⌘K / Ctrl+K)
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
-        e.preventDefault();
-        setIsOpen(true);
-      }
-      if (e.key === 'Escape') {
-        setIsOpen(false);
-      }
-    };
+  // Close palette on Escape / open on ⌘K + Ctrl+K
+  const handleKeyDown = useCallback((e: KeyboardEvent) => {
+    if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
+      e.preventDefault();
+      setIsOpen(true);
+    }
+    if (e.key === 'Escape') {
+      setIsOpen(false);
+    }
+  }, []);
 
+  useEffect(() => {
     document.addEventListener('keydown', handleKeyDown);
     return () => document.removeEventListener('keydown', handleKeyDown);
-  }, []);
+  }, [handleKeyDown]);
 
   // Focus input when opened
   useEffect(() => {
@@ -42,6 +48,8 @@ export const CommandPalette = () => {
       setTimeout(() => inputRef.current?.focus(), 0);
     }
   }, [isOpen]);
+
+  if (!isOpen) return null;
 
   const commands: CommandItem[] = [
     // Navigation
@@ -67,7 +75,7 @@ export const CommandPalette = () => {
     { label: 'Theme: Dark', description: 'Switch to dark mode', icon: <Moon className="w-4 h-4" />, action: () => { setTheme('dark'); setIsOpen(false); }, keywords: ['dark', 'night', 'dim'] },
     { label: 'Theme: System', description: 'Follow system preference', icon: <Palette className="w-4 h-4" />, action: () => { setTheme('system'); setIsOpen(false); }, keywords: ['auto', 'system', 'default'] },
     { label: 'Notifications', description: 'Manage notification settings', icon: <Bell className="w-4 h-4" />, action: () => window.location.href = '/profile', keywords: ['alerts', 'toast', 'push'] },
-    { label: 'Keyboard Shortcuts', description: 'View all shortcuts', shortcut: '⌘ /', icon: <Keyboard className="w-4 h-4" />, action: () => showShortcuts(), keywords: ['help', 'keys', 'hotkeys'] },
+    { label: 'Keyboard Shortcuts', description: 'View all shortcuts', shortcut: '⌘ /', icon: <Keyboard className="w-4 h-4" />, action: () => { setIsOpen(false); showShortcuts(); }, keywords: ['help', 'keys', 'hotkeys'] },
 
     // Admin only
     ...(user?.role === 'admin' ? [
@@ -92,44 +100,61 @@ Shift+Tab       Previous Field
 Enter           Submit/Confirm`);
   };
 
+  const handleBackdropClick = (e: React.MouseEvent) => {
+    if (e.target === e.currentTarget) {
+      setIsOpen(false);
+    }
+  };
+
   return (
-    <Command open={isOpen} onOpenChange={setIsOpen}>
-      <CommandInput
-        ref={inputRef}
-        placeholder="Type a command or search..."
-        className="w-full"
-        onKeyDown={(e) => {
-          if (e.key === 'Escape') setIsOpen(false);
-        }}
-      />
-      <CommandList className="max-h-[400px]">
-        <CommandEmpty className="py-6 text-center text-ink-mute">
-          No commands found.
-        </CommandEmpty>
-        <CommandGroup>
-          {commands.map((cmd, index) => (
-            <CommandItem
-              key={index}
-              onSelect={cmd.action}
-              className="relative flex items-center gap-3 px-3 py-2.5 transition-colors hover:bg-accent focus:bg-accent focus:text-accent-foreground"
-            >
-              <span className="flex items-center justify-center w-5 h-5 text-ink-mute">
-                {cmd.icon}
-              </span>
-              <div className="flex-1 text-left min-w-0">
-                <div className="font-medium text-sm">{cmd.label}</div>
-                {cmd.description && <div className="text-xs text-ink-mute">{cmd.description}</div>}
-              </div>
-              {cmd.shortcut && (
-                <span className="text-xs text-ink-mute-2 font-mono px-2 py-0.5 bg-canvas-soft rounded">
-                  {cmd.shortcut}
+    <div
+      className="fixed inset-0 z-[100] flex items-center justify-center bg-ink/60 backdrop-blur-sm transition-opacity duration-200"
+      onClick={handleBackdropClick}
+      role="dialog"
+      aria-modal="true"
+      aria-label="Command palette"
+    >
+      <Command open={isOpen} onOpenChange={setIsOpen}>
+        <CommandInput
+          ref={inputRef}
+          placeholder="Type a command or search..."
+          className="w-full"
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') setIsOpen(false);
+          }}
+        />
+        <CommandList className="max-h-[60vh] w-full max-w-2xl">
+          <CommandEmpty className="py-6 text-center text-ink-mute">
+            No commands found.
+          </CommandEmpty>
+          <CommandGroup>
+            {commands.map((cmd, index) => (
+              <CommandItem
+                key={index}
+                onSelect={() => {
+                  cmd.action();
+                  setIsOpen(false);
+                }}
+                className="relative flex items-center gap-3 px-3 py-3 transition-colors hover:bg-accent/50 focus:bg-accent/50 focus:text-accent-foreground border-l-2 border-transparent hover:border-accent"
+              >
+                <span className="flex items-center justify-center w-6 h-6 text-ink-mute">
+                  {cmd.icon}
                 </span>
-              )}
-            </CommandItem>
-          ))}
-        </CommandGroup>
-      </CommandList>
-    </Command>
+                <div className="flex-1 text-left min-w-0">
+                  <div className="font-medium text-sm text-ink">{cmd.label}</div>
+                  {cmd.description && <div className="text-xs text-ink-mute">{cmd.description}</div>}
+                </div>
+                {cmd.shortcut && (
+                  <span className="text-xs text-ink-mute-2 font-mono px-2 py-0.5 bg-canvas-soft rounded">
+                    {cmd.shortcut}
+                  </span>
+                )}
+              </CommandItem>
+            ))}
+          </CommandGroup>
+        </CommandList>
+      </Command>
+    </div>
   );
 };
 
