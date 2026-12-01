@@ -3,12 +3,25 @@ import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { VitePWA } from 'vite-plugin-pwa'
 import path from 'path'
+import compression from 'vite-plugin-compression'
+import { visualizer } from 'rollup-plugin-visualizer'
 
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [
     react(),
     tailwindcss(),
+    // Gzip compression
+    compression({ algorithm: 'gzip', ext: '.gz' }),
+    // Brotli compression (better compression ratio)
+    compression({ algorithm: 'brotliCompress', ext: '.br' }),
+    // Bundle analyzer (run with: npm run build && npx http-server dist -p 8080)
+    visualizer({ 
+      open: false, 
+      gzipSize: true, 
+      brotliSize: true,
+      filename: 'bundle-analysis.html'
+    }),
     VitePWA({
       selfDestroying: true,
       registerType: 'autoUpdate',
@@ -85,6 +98,12 @@ export default defineConfig({
   build: {
     outDir: 'dist',
     sourcemap: false,
+    // Enable CSS code splitting for better caching
+    cssCodeSplit: true,
+    // Target modern browsers for smaller output
+    target: 'es2022',
+    // Minify with esbuild (faster than terser)
+    minify: 'esbuild',
     rollupOptions: {
       output: {
         manualChunks(id) {

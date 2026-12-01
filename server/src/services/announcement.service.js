@@ -8,6 +8,7 @@ const fs = require('fs');
 const auditService = require('./audit.service');
 const logger = require('../config/logger');
 const { ANNOUNCEMENT_STATUS, PLATFORM_STATUS } = require('../config/constants');
+const googleCalendarService = require('./googleCalendar.service');
 const {
     formatWhatsApp,
     formatTelegram,
@@ -52,6 +53,24 @@ async function createAnnouncement({ title, content, category, course_id, custom_
                     'INSERT INTO announcement_platforms (announcement_id, platform_id, platform_status) VALUES ($1, $2, $3)',
                     [announcement.id, pid, PLATFORM_STATUS.PENDING]
                 );
+        }
+    }
+
+    // 3. Google Calendar sync (if requested)
+    if (metadata && metadata.add_to_calendar) {
+        try {
+            await googleCalendarService.createOrUpdateCalendarEvent(created_by, {
+                announcementId: announcement.id,
+                eventId: null,
+                title,
+                content,
+                startDateTime: metadata.calendar_start_date_time || announcement.scheduled_at || null,
+                endDateTime: metadata.calendar_end_date_time || null,
+                location: metadata.calendar_location || custom_room || '',
+                description: content
+            });
+        } catch (calErr) {
+            logger.error({ announcementId: announcement.id, err: calErr.message }, 'Google Calendar create failed (announcement still saved)');
         }
     }
 
@@ -557,6 +576,10 @@ async function updateAnnouncement(id, { title, content, category, course_id, cus
         throw new Error('This notice has already been successfully delivered and cannot be edited');
     }
 
+    // Fetch current google_calendar_event_id before update (reliable across DB backends)
+    const currentAnn = await db.query('SELECT google_calendar_event_id FROM announcements WHERE id = $1', [id]);
+    const currentEventId = currentAnn.rows.length > 0 ? currentAnn.rows[0].google_calendar_event_id : null;
+
     const result = await db.query(
         'UPDATE announcements SET title=$1, content=$2, category=$3, course_id=$4, custom_room=$5, custom_time=$6, file_id=$7, file_ids=$8, metadata=$9, updated_at=NOW() WHERE id=$10 RETURNING *',
         [title, content, category, course_id || null, custom_room || null, custom_time || null, file_id || null, file_ids || [], metadata ? JSON.stringify(metadata) : null, id]
@@ -586,6 +609,32 @@ async function updateAnnouncement(id, { title, content, category, course_id, cus
                     [id, pid, 'pending']
                 );
             }
+        }
+    }
+
+    // 4. Google Calendar sync on update
+    if (metadata && metadata.add_to_calendar !== undefined) {
+        try {
+            if (metadata.add_to_calendar) {
+                await googleCalendarService.createOrUpdateCalendarEvent(announcement.created_by, {
+                    announcementId: announcement.id,
+                    eventId: currentEventId || null,
+                    title,
+                    content,
+                    startDateTime: metadata.calendar_start_date_time || announcement.scheduled_at || null,
+                    endDateTime: metadata.calendar_end_date_time || null,
+                    location: metadata.calendar_location || custom_room || '',
+                    description: content
+                });
+            } else if (currentEventId) {
+                // User unchecked "add to calendar" — remove the event
+                await googleCalendarService.deleteCalendarEvent(announcement.created_by, {
+                    announcementId: announcement.id,
+                    eventId: currentEventId
+                });
+            }
+        } catch (calErr) {
+            logger.error({ announcementId: announcement.id, err: calErr.message }, 'Google Calendar update failed (announcement still saved)');
         }
     }
 
@@ -633,6 +682,19 @@ async function markAnnouncementFailed(id) {
 }
 
 async function deleteAnnouncement(id) {
+    // Fetch announcement to get calendar event ID and created_by before deletion
+    const ann = await db.query('SELECT google_calendar_event_id, created_by FROM announcements WHERE id = $1', [id]);
+    if (ann.rows.length > 0 && ann.rows[0].google_calendar_event_id) {
+        try {
+            await googleCalendarService.deleteCalendarEvent(ann.rows[0].created_by, {
+                announcementId: id,
+                eventId: ann.rows[0].google_calendar_event_id
+            });
+        } catch (calErr) {
+            logger.error({ announcementId: id, err: calErr.message }, 'Google Calendar delete failed (announcement still deleted)');
+        }
+    }
+
     await db.query('DELETE FROM announcement_platforms WHERE announcement_id = $1', [id]);
     const result = await db.query('DELETE FROM announcements WHERE id = $1 RETURNING *', [id]);
     return result.rows[0];

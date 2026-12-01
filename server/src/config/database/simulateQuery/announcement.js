@@ -18,6 +18,7 @@ function handle(text, params, db, { writeJsonDb }) {
                 course_id: params[3] ? parseInt(params[3]) : null, custom_room: params[4] || null, custom_time: params[5] || null,
                 file_id: params[6] ? parseInt(params[6]) : null, file_ids: params[7] || [],
                 created_by: parseInt(params[8]), status: params[9] || 'draft', scheduled_at: null, sent_at: null,
+                google_calendar_event_id: null,
                 metadata: params[10] ? (typeof params[10] === 'string' ? JSON.parse(params[10]) : params[10]) : null,
                 created_at: new Date().toISOString(), updated_at: new Date().toISOString()
             };
@@ -28,6 +29,7 @@ function handle(text, params, db, { writeJsonDb }) {
                 course_id: params[3] ? parseInt(params[3]) : null, custom_room: params[4] || null, custom_time: params[5] || null,
                 file_id: params[6] ? parseInt(params[6]) : null, file_ids: params[6] ? [parseInt(params[6])] : [],
                 created_by: parseInt(params[7]), status: params[8] || 'draft', scheduled_at: params[9] || null, sent_at: null,
+                google_calendar_event_id: null,
                 created_at: new Date().toISOString(), updated_at: new Date().toISOString()
             };
         }

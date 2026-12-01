@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { confirm } from '../ui/ConfirmDialog';
 import { BookOpen, Clock, Send, X, Plus, ListPlus, StickyNote, Save, Pencil, Check,
-  AlertTriangle, ArrowLeft, ChevronDown, GripVertical, Sparkles, Trash2, WifiOff } from 'lucide-react';
+  AlertTriangle, ArrowLeft, ChevronDown, GripVertical, Sparkles, Trash2, WifiOff, Calendar } from 'lucide-react';
 import { DatePicker } from '../ui/date-picker';
 import { TimePicker } from '../ui/time-picker';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../ui/dropdown-menu';
@@ -19,6 +19,7 @@ import AIDraftModal from './AIDraftModal';
 import LibraryModal from './LibraryModal';
 import useAnnouncementForm, { createNewNoticeObj } from '../../hooks/useAnnouncementForm';
 import CustomSelect from '../ui/custom-select';
+import { googleCalendarAPI } from '../../services/api';
 
 const AnnouncementForm: React.FC = () => {
   const [editingNoteKey, setEditingNoteKey] = useState<string | null>(null);
@@ -33,6 +34,8 @@ const AnnouncementForm: React.FC = () => {
     selectedPlatforms, excludedAttachmentPlatforms, handlePlatformToggleAttachment, alreadySentPlatforms, waStatus,
     mentionAllPlatforms, handlePlatformToggleMention,
     pinPlatforms, handlePlatformTogglePin, pinDuration, setPinDuration,
+    addToCalendar, setAddToCalendar, calendarStartDateTime, setCalendarStartDateTime, calendarEndDateTime, setCalendarEndDateTime, calendarLocation, setCalendarLocation,
+    googleCalendarConnected,
     uploadedFiles, uploadProgress, uploading, dragActive,
     submitting, announcementId, showConfirmModal, scheduleDateTime, showSchedulePicker,
     previewTab, setPreviewTab, showLibraryModal, showAIModal,
@@ -54,6 +57,15 @@ const AnnouncementForm: React.FC = () => {
     setShowConfirmModal, setShowAIModal, setShowLibraryModal,
     setPreviewFile, setPreviewUrl, setGeneratedDraft
   } = useAnnouncementForm();
+
+  const handleConnectGoogleCalendar = async () => {
+    try {
+      const res = await googleCalendarAPI.getAuthUrl();
+      window.location.href = res.authUrl;
+    } catch (e: any) {
+      toast.error(e.response?.data?.error || 'Failed to get Google Calendar auth URL');
+    }
+  };
 
   if (loadingData) {
     return <div className="flex items-center justify-center min-h-[400px]"><div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div></div>;
@@ -679,6 +691,72 @@ const AnnouncementForm: React.FC = () => {
             pinDuration={pinDuration}
             onChangePinDuration={setPinDuration}
           />
+
+          {/* Google Calendar Section */}
+          <div className="pt-4 border-t border-hairline-cool space-y-4">
+            <div className="bg-canvas border border-hairline rounded-lg p-4 space-y-4">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <Calendar className="w-5 h-5 text-primary" />
+                  <h4 className="text-sm font-semibold text-ink">Google Calendar Sync</h4>
+                </div>
+                {googleCalendarConnected === null ? (
+                  <span className="text-xs text-ink-mute">Checking status...</span>
+                ) : googleCalendarConnected ? (
+                  <span className="px-2 py-0.5 rounded-full text-[10px] uppercase font-bold bg-emerald-50/50 text-emerald-700 border border-emerald-100">Connected</span>
+                ) : (
+                  <span className="px-2 py-0.5 rounded-full text-[10px] uppercase font-bold bg-accent-tomato/10 text-accent-tomato border border-accent-tomato/20">Not Connected</span>
+                )}
+              </div>
+
+              {!googleCalendarConnected && (
+                <div className="bg-accent-yellow/5 border border-accent-yellow/20 rounded-sm p-3 space-y-2">
+                  <p className="text-xs text-ink-mute leading-relaxed">
+                    Connect your Google Account to automatically create calendar events for this announcement. Events will be created/updated when you save or broadcast, and removed if you uncheck this option or delete the announcement.
+                  </p>
+                  <button type="button" onClick={handleConnectGoogleCalendar} disabled={submitting}
+                    className="w-full flex items-center justify-center gap-2 py-2 px-3 border border-hairline rounded-sm text-sm font-medium text-ink bg-canvas hover:bg-canvas-soft transition-colors cursor-pointer disabled:opacity-50">
+                    <span className="text-xs">Connect Google Account</span>
+                  </button>
+                </div>
+              )}
+
+              {googleCalendarConnected && (
+                <div className="space-y-3">
+                  <div className="flex items-center gap-3">
+                    <input type="checkbox" id="add-to-calendar" checked={addToCalendar}
+                      onChange={(e) => setAddToCalendar(e.target.checked)}
+                      className="w-4 h-4 rounded border-hairline text-primary focus:ring-primary" />
+                    <label htmlFor="add-to-calendar" className="text-sm font-medium text-ink cursor-pointer select-none">
+                      Add this announcement to Google Calendar
+                    </label>
+                  </div>
+
+                  {addToCalendar && (
+                    <div className="space-y-3 pt-3 border-t border-hairline/50">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                          <label className="block text-[11px] font-semibold text-ink-mute uppercase tracking-wider mb-1.5">Event Start</label>
+                          <input type="datetime-local" value={calendarStartDateTime} onChange={(e) => setCalendarStartDateTime(e.target.value)}
+                            className="w-full h-9 px-3 py-1.5 border border-hairline rounded-sm shadow-sm focus:outline-none focus:ring-1 focus:ring-primary text-xs text-ink bg-canvas" />
+                        </div>
+                        <div>
+                          <label className="block text-[11px] font-semibold text-ink-mute uppercase tracking-wider mb-1.5">Event End</label>
+                          <input type="datetime-local" value={calendarEndDateTime} onChange={(e) => setCalendarEndDateTime(e.target.value)}
+                            className="w-full h-9 px-3 py-1.5 border border-hairline rounded-sm shadow-sm focus:outline-none focus:ring-1 focus:ring-primary text-xs text-ink bg-canvas" />
+                        </div>
+                      </div>
+                      <div className="mt-2">
+                        <label className="block text-[11px] font-semibold text-ink-mute uppercase tracking-wider mb-1.5">Location / Room (Optional)</label>
+                      <input type="text" value={calendarLocation} onChange={(e) => setCalendarLocation(e.target.value)} placeholder="e.g. Room 611"
+                        className="w-full h-9 px-3 py-1.5 border border-hairline rounded-sm shadow-sm focus:outline-none focus:ring-1 focus:ring-primary text-xs text-ink bg-canvas" />
+                    </div>
+                  </div>
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
 
           <div className="pt-4 border-t border-hairline-cool space-y-4">
             {showSchedulePicker && (

@@ -120,6 +120,23 @@ const WhatsAppStatusCard = ({ waStatus, setWaStatus, waQr, setWaQr, isWaMock, se
     }
   };
 
+  const handleForceReconnect = async () => {
+    if (!(await confirm('Force reconnect will clear the WhatsApp session and reinitialize the engine. You will need to scan the QR code again. Proceed?', {
+      title: 'Force Reconnect',
+      confirmLabel: 'Force Reconnect',
+      variant: 'danger'
+    }))) return;
+    try {
+      setActionLoading(true);
+      await platformsAPI.forceReconnectWhatsApp();
+      fetchWhatsAppStatusHttp();
+    } catch (e: any) {
+      toast.error('Force reconnect failed: ' + (e.response?.data?.error || e.message));
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
   const handleSyncGroups = async () => {
     if (waStatus !== 'CONNECTED') return;
     try {
@@ -305,14 +322,19 @@ const WhatsAppStatusCard = ({ waStatus, setWaStatus, waQr, setWaQr, isWaMock, se
       <div className="pt-4 border-t border-hairline-cool space-y-2">
         <div className="flex gap-2">
           <button onClick={handleRestartWhatsApp} disabled={actionLoading || waStatus === 'CONNECTING'}
-            className="w-1/2 flex items-center justify-center py-2 px-3 border border-hairline rounded-sm text-xs font-medium text-ink hover:bg-canvas-soft transition-colors disabled:opacity-50">
+            className="w-1/3 flex items-center justify-center py-2 px-3 border border-hairline rounded-sm text-xs font-medium text-ink hover:bg-canvas-soft transition-colors disabled:opacity-50">
             <RefreshCw className={`w-3.5 h-3.5 mr-1.5 ${actionLoading ? 'animate-spin' : ''}`} />
             Restart Engine
           </button>
           <button onClick={handleClearSession} disabled={actionLoading}
-            className="w-1/2 flex items-center justify-center py-2 px-3 border border-accent-tomato/20 hover:border-accent-tomato/40 rounded-sm text-xs font-medium text-accent-tomato hover:bg-accent-tomato/5 transition-colors disabled:opacity-50">
+            className="w-1/3 flex items-center justify-center py-2 px-3 border border-accent-tomato/20 hover:border-accent-tomato/40 rounded-sm text-xs font-medium text-accent-tomato hover:bg-accent-tomato/5 transition-colors disabled:opacity-50">
             <Trash2 className="w-3.5 h-3.5 mr-1.5" />
             Clear Session
+          </button>
+          <button onClick={handleForceReconnect} disabled={actionLoading}
+            className="w-1/3 flex items-center justify-center py-2 px-3 border border-primary/20 hover:border-primary/40 rounded-sm text-xs font-medium text-primary hover:bg-primary/5 transition-colors disabled:opacity-50">
+            <RefreshCw className={`w-3.5 h-3.5 mr-1.5 ${actionLoading ? 'animate-spin' : ''}`} />
+            Force Reconnect
           </button>
         </div>
       </div>

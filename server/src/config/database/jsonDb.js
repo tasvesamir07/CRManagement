@@ -10,7 +10,8 @@ const JSON_DB_SCHEMA = {
     announcements: [], announcement_platforms: [], course_members: [],
     otps: [], audit_logs: [], analytics_events: [], announcement_templates: [],
     folders: [], system_settings: [],
-    students: [], student_courses: [], exam_routines: [], attendance: [], canva_templates: []
+    students: [], student_courses: [], exam_routines: [], attendance: [], canva_templates: [],
+    user_google_tokens: []
 };
 
 function initJsonDb() {

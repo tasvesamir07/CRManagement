@@ -13,3 +13,4 @@ export { studentsAPI } from './students.api';
 export { examRoutinesAPI } from './examRoutines.api';
 export { attendanceAPI } from './attendance.api';
 export { canvaAPI } from './canva.api';
+export { googleCalendarAPI } from './googleCalendar.api';

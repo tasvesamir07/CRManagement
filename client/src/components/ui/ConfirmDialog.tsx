@@ -1,6 +1,7 @@
 import { createPortal } from 'react-dom';
 import { AlertTriangle, X } from 'lucide-react';
 import { createRoot } from 'react-dom/client';
+import FocusTrap from './FocusTrap';
 
 interface ConfirmDialogProps {
   open: boolean;
@@ -18,7 +19,8 @@ export default function ConfirmDialog({ open, title, message, confirmLabel, canc
 
   return createPortal(
     <div className="fixed inset-0 bg-ink/40 backdrop-blur-xs flex items-center justify-center z-50 p-4" onClick={onCancel}>
-      <div className="bg-canvas border border-hairline rounded-lg w-full max-w-sm shadow-xl" onClick={(e) => e.stopPropagation()}>
+      <FocusTrap onDeactivate={onCancel} clickOutsideDeactivates={true}>
+        <div className="bg-canvas border border-hairline rounded-lg w-full max-w-sm shadow-xl" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between p-4 border-b border-hairline">
           <div className="flex items-center gap-2">
             <AlertTriangle className={`w-4 h-4 ${variant === 'danger' ? 'text-accent-tomato' : 'text-accent-yellow'}`} />
@@ -42,6 +44,7 @@ export default function ConfirmDialog({ open, title, message, confirmLabel, canc
           </button>
         </div>
       </div>
+      </FocusTrap>
     </div>,
     document.body
   );

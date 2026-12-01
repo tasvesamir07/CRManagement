@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { useNavigate, useParams, useSearchParams, useLocation } from 'react-router-dom';
-import { coursesAPI, platformsAPI, filesAPI, announcementsAPI, templatesAPI } from '../services/api';
+import { coursesAPI, platformsAPI, filesAPI, announcementsAPI, templatesAPI, googleCalendarAPI } from '../services/api';
 import { useWebSocket } from './useWebSocket';
 import { useOnlineStatus } from './useOnlineStatus';
 import { OfflineCache, OfflineDrafts } from '../services/offline';
@@ -138,6 +138,14 @@ getInitialValue('mentionAllPlatforms', []));
   });
   const [alreadySentPlatforms, setAlreadySentPlatforms] = useState<any[]>([]);
   const [waStatus, setWaStatus] = useState('DISCONNECTED');
+  // Google Calendar state
+  const [addToCalendar, setAddToCalendar] = useState<boolean>(() =>
+    getInitialValue('addToCalendar', false)
+  );
+  const [calendarStartDateTime, setCalendarStartDateTime] = useState<string>('');
+  const [calendarEndDateTime, setCalendarEndDateTime] = useState<string>('');
+  const [calendarLocation, setCalendarLocation] = useState<string>('');
+  const [googleCalendarConnected, setGoogleCalendarConnected] = useState<boolean | null>(null);
   const [uploadedFiles, setUploadedFiles] = useState<any[]>(() => 
 getInitialValue('uploadedFiles', []));
   const [uploadProgress, setUploadProgress] = useState(0);
@@ -419,7 +427,11 @@ getInitialValue('uploadedFiles', []));
           const p = platforms.find((pl: any) => pl.id === id);
           return p && p.platform_type === 'whatsapp';
         }),
-        pin_duration: pinDuration || 604800
+        pin_duration: pinDuration || 604800,
+        add_to_calendar: addToCalendar,
+        calendar_start_date_time: calendarStartDateTime || null,
+        calendar_end_date_time: calendarEndDateTime || null,
+        calendar_location: calendarLocation || null
       }
     };
   };
@@ -534,7 +546,8 @@ getInitialValue('uploadedFiles', []));
       title: payload.title, content: payload.content, category: payload.category,
       course_id: payload.course_id, sections: notices[0]?.sections || [],
       platform_ids: payload.platform_ids, scheduled_at: payload.scheduled_at || null,
-      status: 'draft', files: uploadedFiles, broadcastMode, customText, fileCaption, closingText, notices
+      status: 'draft', files: uploadedFiles, broadcastMode, customText, fileCaption, closingText, notices,
+      addToCalendar, calendarStartDateTime, calendarEndDateTime, calendarLocation
     });
     if (!announcementId) setAnnouncementId(draftId);
   };
@@ -598,11 +611,11 @@ getInitialValue('uploadedFiles', []));
   useEffect(() => {
     clearTimeout(draftTimer.current);
     draftTimer.current = window.setTimeout(() => {
-      const draft = { broadcastMode, notices, closingText, selectedPlatforms, uploadedFiles, fileCaption, customText, excludedAttachmentPlatforms, mentionAllPlatforms, pinPlatforms, pinDuration };
+      const draft = { broadcastMode, notices, closingText, selectedPlatforms, uploadedFiles, fileCaption, customText, excludedAttachmentPlatforms, mentionAllPlatforms, pinPlatforms, pinDuration, addToCalendar, calendarStartDateTime, calendarEndDateTime, calendarLocation };
       sessionStorage.setItem('announcement_draft', JSON.stringify(draft));
     }, 500);
     return () => clearTimeout(draftTimer.current);
-  }, [broadcastMode, notices, closingText, selectedPlatforms, uploadedFiles, fileCaption, customText, excludedAttachmentPlatforms, mentionAllPlatforms, pinPlatforms, pinDuration]);
+  }, [broadcastMode, notices, closingText, selectedPlatforms, uploadedFiles, fileCaption, customText, excludedAttachmentPlatforms, mentionAllPlatforms, pinPlatforms, pinDuration, addToCalendar, calendarStartDateTime, calendarEndDateTime, calendarLocation]);
 
   useEffect(() => {
     const fileIdsParam = searchParams.get('file_ids');
@@ -655,6 +668,10 @@ getInitialValue('uploadedFiles', []));
       if (meta.pin_duration) {
         setPinDuration(Number(meta.pin_duration) || 604800);
       }
+      if (meta.add_to_calendar !== undefined) setAddToCalendar(Boolean(meta.add_to_calendar));
+      if (meta.calendar_start_date_time) setCalendarStartDateTime(meta.calendar_start_date_time);
+      if (meta.calendar_end_date_time) setCalendarEndDateTime(meta.calendar_end_date_time);
+      if (meta.calendar_location) setCalendarLocation(meta.calendar_location);
       if (meta.notices && Array.isArray(meta.notices)) {
         const noticesToSet = isClone
           ? meta.notices.map((n: any, idx: number) => ({ ...n, id: Date.now() + idx }))
@@ -738,7 +755,7 @@ getInitialValue('uploadedFiles', []));
       } catch { cData = await OfflineCache.get('/courses') || []; pData = await OfflineCache.get('/platforms') || []; }
       setCourses(cData);
       setPlatforms(pData);
-      if (isOnline) { filesAPI.getStorageUsage().then(setStorageUsage).catch(() => {}); platformsAPI.getWhatsAppStatus().then((r: any) => setWaStatus(r.status)).catch(() => {}); templatesAPI.list().then(setTemplates).catch(() => {}); }
+      if (isOnline) { filesAPI.getStorageUsage().then(setStorageUsage).catch(() => {}); platformsAPI.getWhatsAppStatus().then((r: any) => setWaStatus(r.status)).catch(() => {}); templatesAPI.list().then(setTemplates).catch(() => {}); googleCalendarAPI.checkStatus().then((r: any) => setGoogleCalendarConnected(r.connected)).catch(() => setGoogleCalendarConnected(null)); }
       else { setWaStatus('DISCONNECTED'); }
       if (isEditMode) { setLoadingData(false); return; }
       const draftStr = sessionStorage.getItem('announcement_draft');
@@ -812,6 +829,8 @@ getInitialValue('uploadedFiles', []));
     mentionAllPlatforms, handlePlatformToggleMention,
     pinPlatforms, handlePlatformTogglePin, setPinPlatforms,
     pinDuration, setPinDuration,
+    addToCalendar, setAddToCalendar, calendarStartDateTime, setCalendarStartDateTime, calendarEndDateTime, setCalendarEndDateTime, calendarLocation, setCalendarLocation,
+    googleCalendarConnected,
     uploadedFiles, uploadProgress, uploading, dragActive,
     submitting, announcementId, showConfirmModal, scheduleDateTime, showSchedulePicker,
     previewTab, setPreviewTab, showLibraryModal, showAIModal,

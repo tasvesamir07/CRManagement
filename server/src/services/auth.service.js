@@ -12,6 +12,35 @@ if (!process.env.JWT_SECRET) {
 const JWT_SECRET = process.env.JWT_SECRET;
 const JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN || '24h';
 
+// Password complexity requirements
+const PASSWORD_POLICY = {
+    minLength: 12,
+    requireUppercase: true,
+    requireLowercase: true,
+    requireNumbers: true,
+    requireSpecialChars: true
+};
+
+function validatePassword(password) {
+    const errors = [];
+    if (password.length < PASSWORD_POLICY.minLength) {
+        errors.push(`Password must be at least ${PASSWORD_POLICY.minLength} characters long`);
+    }
+    if (PASSWORD_POLICY.requireUppercase && !/[A-Z]/.test(password)) {
+        errors.push('Password must contain at least one uppercase letter');
+    }
+    if (PASSWORD_POLICY.requireLowercase && !/[a-z]/.test(password)) {
+        errors.push('Password must contain at least one lowercase letter');
+    }
+    if (PASSWORD_POLICY.requireNumbers && !/\d/.test(password)) {
+        errors.push('Password must contain at least one number');
+    }
+    if (PASSWORD_POLICY.requireSpecialChars && !/[!@#$%^&*(),.?":{}|<>]/.test(password)) {
+        errors.push('Password must contain at least one special character (!@#$%^&*)');
+    }
+    return { valid: errors.length === 0, errors };
+}
+
 function generateToken(user) {
     return jwt.sign({ id: user.id, username: user.username, role: user.role }, JWT_SECRET, {
         expiresIn: JWT_EXPIRES_IN
@@ -19,6 +48,12 @@ function generateToken(user) {
 }
 
 async function register(username, email, password, displayName, role = 'cr') {
+    // Validate password complexity
+    const passwordValidation = validatePassword(password);
+    if (!passwordValidation.valid) {
+        throw new Error(passwordValidation.errors.join('. '));
+    }
+
     const trimmedUsername = username.trim();
     const checkUsername = await db.query('SELECT * FROM users WHERE LOWER(username) = LOWER($1)', [trimmedUsername]);
     if (checkUsername.rows.length > 0) {
@@ -34,12 +69,15 @@ async function register(username, email, password, displayName, role = 'cr') {
         username = trimmedUsername;
     }
 
+    // Enforce 2FA for admin roles
+    const twoFactorEnabled = role === 'admin';
+
     const salt = await bcrypt.genSalt(10);
     const passwordHash = await bcrypt.hash(password, salt);
 
     const result = await db.query(
-        'INSERT INTO users (username, email, password_hash, display_name, role) VALUES ($1, $2, $3, $4, $5) RETURNING *',
-        [username, email, passwordHash, displayName || username, role]
+        'INSERT INTO users (username, email, password_hash, display_name, role, two_factor_enabled) VALUES ($1, $2, $3, $4, $5, $6) RETURNING *',
+        [username, email, passwordHash, displayName || username, role, twoFactorEnabled]
     );
 
     const user = result.rows[0];
@@ -47,7 +85,7 @@ async function register(username, email, password, displayName, role = 'cr') {
     delete user.two_factor_secret;
 
     const token = generateToken(user);
-    return { user, token };
+    return { user, token, requiresTwoFactorSetup: twoFactorEnabled };
 }
 
 async function login(username, password) {

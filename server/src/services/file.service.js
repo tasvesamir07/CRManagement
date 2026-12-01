@@ -1,6 +1,7 @@
 const db = require('../config/database');
 const fs = require('fs');
 const path = require('path');
+const { execSync } = require('child_process');
 const logger = require('../config/logger');
 const { compressImage, compressPptx, compressPdf } = require('./file/compression');
 const {
@@ -8,6 +9,44 @@ const {
     uploadToStorage, deleteFromStorage, getDownloadUrl,
     ensureFolderInStorage, deleteFolderFromStorage
 } = require('./file/storage');
+
+// ClamAV virus scanning (free, open-source)
+const CLAMAV_ENABLED = process.env.CLAMAV_ENABLED === 'true';
+const CLAMSCAN_PATH = process.env.CLAMSCAN_PATH || 'clamscan';
+
+function scanFileForViruses(filePath) {
+    if (!CLAMAV_ENABLED) {
+        return { infected: false, skipped: true, reason: 'ClamAV not enabled' };
+    }
+
+    try {
+        const result = execSync(`${CLAMSCAN_PATH} --no-summary "${filePath}"`, {
+            encoding: 'utf8',
+            timeout: 60000,
+            maxBuffer: 10 * 1024 * 1024
+        });
+
+        // clamscan returns exit code 0 = clean, 1 = infected, 2 = error
+        // We check stdout for "FOUND" which indicates infection
+        if (result.includes('FOUND')) {
+            return { infected: true, skipped: false, reason: 'Virus detected' };
+        }
+
+        return { infected: false, skipped: false, reason: 'Clean' };
+    } catch (err) {
+        // Exit code 1 = virus found, exit code 2 = error
+        if (err.stdout && err.stdout.includes('FOUND')) {
+            return { infected: true, skipped: false, reason: 'Virus detected' };
+        }
+        // If clamscan is not installed, skip scanning with a warning
+        if (err.message && err.message.includes('not found')) {
+            appLogger.warn('ClamAV (clamscan) not installed. Install with: sudo apt-get install clamav');
+            return { infected: false, skipped: true, reason: 'ClamAV not installed' };
+        }
+        appLogger.error({ err: err.message }, 'Virus scan error');
+        return { infected: false, skipped: true, reason: 'Scan error' };
+    }
+}
 
 async function listFolders(userId) {
     let isAdmin = false;
@@ -133,6 +172,16 @@ async function uploadFile(file, userId, { overwrite = false, folderId = null } =
     const storagePath = cleanFolderName
         ? `${cleanFolderName}/${originalName}`
         : originalName;
+
+    // Virus scan before upload
+    const virusScan = scanFileForViruses(file.path);
+    if (virusScan.infected) {
+        try { fs.unlinkSync(file.path); } catch (_) {}
+        throw new Error(`File rejected: ${virusScan.reason}`);
+    }
+    if (!virusScan.skipped) {
+        logger.info({ filename: originalName, scanResult: virusScan.reason }, 'File virus scan completed');
+    }
 
     let savedStoragePath;
     try {

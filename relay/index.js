@@ -32,13 +32,18 @@ let sock = null;
 let connectionStatus = 'DISCONNECTED';
 let latestQr = '';
 let processExitCalled = false;
+let initInProgress = false;
+let reconnectTimer = null;
 
 async function initWhatsApp() {
     if (processExitCalled) return;
-    console.log('[Relay] Initializing WhatsApp...');
-    connectionStatus = 'CONNECTING';
+    if (initInProgress) return;
+    initInProgress = true;
 
     try {
+        console.log('[Relay] Initializing WhatsApp...');
+        connectionStatus = 'CONNECTING';
+
         const { state, saveCreds } = await useMultiFileAuthState(AUTH_FOLDER);
         let version;
         try {
@@ -52,7 +57,7 @@ async function initWhatsApp() {
             auth: state,
             version,
             logger,
-            printQRInTerminal: true,
+            printQRInTerminal: false,
             markOnlineOnConnect: false,
             syncFullHistory: false,
             browser: Browsers.ubuntu('Chrome'),
@@ -89,7 +94,8 @@ async function initWhatsApp() {
                 sock = null;
                 console.log(`[Relay] Disconnected (reason=${statusCode}). Reconnecting in 5s...`);
                 if (!processExitCalled) {
-                    setTimeout(initWhatsApp, 5000);
+                    clearTimeout(reconnectTimer);
+                    reconnectTimer = setTimeout(initWhatsApp, 5000);
                 }
             }
         });
@@ -97,14 +103,17 @@ async function initWhatsApp() {
         console.error('[Relay] Init error:', err.message);
         connectionStatus = 'DISCONNECTED';
         if (!processExitCalled) {
-            setTimeout(initWhatsApp, 10000);
+            clearTimeout(reconnectTimer);
+            reconnectTimer = setTimeout(initWhatsApp, 10000);
         }
+    } finally {
+        initInProgress = false;
     }
 }
 
 // --- API Endpoints ---
 
-app.get('/health', (req, res) => res.json({ ok: true }));
+app.get('/health', (req, res) => res.json({ ok: true, status: connectionStatus }));
 
 app.get('/status', auth, (req, res) => {
     res.json({ status: connectionStatus, qr: connectionStatus === 'QR_READY' ? latestQr : '' });
@@ -147,7 +156,6 @@ app.post('/send-message', auth, async (req, res) => {
         let sentMsg;
         let primaryMsg;
 
-        // Determine mentions and mentionAll
         const isGroup = targetId.endsWith('@g.us');
         const hasMentionToken = message && /@(all|everyone)\b/i.test(message);
         const shouldMentionAll = Boolean(inputMentionAll || hasMentionToken);
@@ -202,7 +210,6 @@ app.post('/send-message', auth, async (req, res) => {
         const msgToPin = primaryMsg || sentMsg;
         if (shouldPin && msgToPin?.key) {
             try {
-                // Brief pause to allow WhatsApp servers to register the message before pinning
                 await new Promise(r => setTimeout(r, 500));
                 const targetPinDuration = Number(pinDuration) || 604800;
                 await sock.sendMessage(targetId, {
@@ -246,7 +253,8 @@ app.post('/restart', auth, (req, res) => {
     connectionStatus = 'DISCONNECTED';
     latestQr = '';
     res.json({ success: true });
-    setTimeout(initWhatsApp, 1000);
+    clearTimeout(reconnectTimer);
+    reconnectTimer = setTimeout(initWhatsApp, 1000);
 });
 
 app.post('/clear-session', auth, (req, res) => {
@@ -257,11 +265,20 @@ app.post('/clear-session', auth, (req, res) => {
     connectionStatus = 'DISCONNECTED';
     latestQr = '';
     res.json({ success: true });
-    setTimeout(initWhatsApp, 1000);
+    clearTimeout(reconnectTimer);
+    reconnectTimer = setTimeout(initWhatsApp, 1000);
 });
 
 process.on('SIGTERM', () => {
     processExitCalled = true;
+    clearTimeout(reconnectTimer);
+    if (sock) sock.end(undefined);
+    process.exit(0);
+});
+
+process.on('SIGINT', () => {
+    processExitCalled = true;
+    clearTimeout(reconnectTimer);
     if (sock) sock.end(undefined);
     process.exit(0);
 });

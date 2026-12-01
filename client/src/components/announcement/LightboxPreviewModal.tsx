@@ -2,6 +2,7 @@ import { createPortal } from 'react-dom';
 import { X, File, Download } from 'lucide-react';
 import { formatSize } from '../../lib/announcementPresets';
 import type { UploadedFile } from './types';
+import FocusTrap from '../ui/FocusTrap';
 
 interface LightboxPreviewModalProps {
   previewFile: UploadedFile | null;
@@ -35,7 +36,8 @@ export default function LightboxPreviewModal({
 
   return createPortal(
     <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-md z-[60] flex items-center justify-center p-4 animate-in fade-in duration-200">
-      <div className="relative bg-canvas border border-hairline w-full max-w-4xl h-[85vh] rounded-lg shadow-2xl overflow-hidden flex flex-col animate-in fade-in zoom-in-95 duration-200 font-sans">
+      <FocusTrap onDeactivate={onClose} clickOutsideDeactivates={true}>
+        <div className="relative bg-canvas border border-hairline w-full max-w-4xl h-[85vh] rounded-lg shadow-2xl overflow-hidden flex flex-col animate-in fade-in zoom-in-95 duration-200 font-sans">
         <div className="p-4 border-b border-hairline flex items-center justify-between bg-canvas">
           <div className="min-w-0">
             <h3 className="text-sm font-bold text-ink truncate font-sans">{previewFile.original_name}</h3>
@@ -136,6 +138,7 @@ export default function LightboxPreviewModal({
           )}
         </div>
       </div>
+      </FocusTrap>
     </div>,
     document.body
   );

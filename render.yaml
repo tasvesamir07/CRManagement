@@ -44,6 +44,20 @@ services:
         sync: false
       - key: FILE_EXPIRY_DAYS
         value: "15"
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
+      - key: GOOGLE_REDIRECT_URI
+        value: https://crmanagement-backend-v7sz.onrender.com/api/google-calendar/callback
+      - key: WHATSAPP_RELAY_URL
+        sync: false
+      - key: WHATSAPP_RELAY_SECRET
+        sync: false
+      - key: FRONTEND_URL
+        value: https://cr-management-lovat.vercel.app
+      - key: CLAMAV_ENABLED
+        value: "false"
 
   # ──────────────────────────────────────────────
   # Frontend — React SPA (Static Site)

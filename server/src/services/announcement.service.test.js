@@ -2,6 +2,15 @@ const db = require('../config/database');
 const announcementService = require('./announcement.service');
 const whatsappService = require('./whatsapp.service');
 const telegramService = require('./telegram.service');
+const googleCalendarService = require('./googleCalendar.service');
+const { readJsonDb, writeJsonDb } = require('../config/database/jsonDb');
+
+function setCalendarEventId(announcementId, eventId) {
+    const data = readJsonDb();
+    const ann = data.announcements.find(a => a.id === announcementId);
+    if (ann) ann.google_calendar_event_id = eventId;
+    writeJsonDb(data);
+}
 
 describe('Announcement Service - Partial Broadcast and Edit Support', () => {
     let originalIsMockWhatsapp;
@@ -286,5 +295,203 @@ describe('Announcement Service - Partial Broadcast and Edit Support', () => {
             [],
             { mentionAll: false, pin: true, pinDuration: 2592000 }
         );
+    });
+
+    describe('Google Calendar Integration', () => {
+        let originalCreateCalendarEvent;
+        let originalUpdateCalendarEvent;
+        let originalDeleteCalendarEvent;
+        let originalHasCalendarAccess;
+
+        beforeEach(() => {
+            originalHasCalendarAccess = googleCalendarService.hasCalendarAccess;
+            originalCreateCalendarEvent = googleCalendarService.createOrUpdateCalendarEvent;
+            originalUpdateCalendarEvent = googleCalendarService.updateCalendarEvent;
+            originalDeleteCalendarEvent = googleCalendarService.deleteCalendarEvent;
+
+            // Mock calendar as connected by default
+            googleCalendarService.hasCalendarAccess = vi.fn().mockResolvedValue(true);
+            googleCalendarService.createOrUpdateCalendarEvent = vi.fn().mockResolvedValue('cal_event_123');
+            googleCalendarService.updateCalendarEvent = vi.fn().mockResolvedValue('cal_event_123');
+            googleCalendarService.deleteCalendarEvent = vi.fn().mockResolvedValue(undefined);
+        });
+
+        afterEach(() => {
+            googleCalendarService.hasCalendarAccess = originalHasCalendarAccess;
+            googleCalendarService.createOrUpdateCalendarEvent = originalCreateCalendarEvent;
+            googleCalendarService.updateCalendarEvent = originalUpdateCalendarEvent;
+            googleCalendarService.deleteCalendarEvent = originalDeleteCalendarEvent;
+        });
+
+        it('should create calendar event when add_to_calendar is true in metadata', async () => {
+            const announcement = await announcementService.createAnnouncement({
+                title: 'Calendar Test',
+                content: 'Test content',
+                category: 'notice',
+                course_id: courseId,
+                created_by: userId,
+                platform_ids: [platformWhatsappId],
+                metadata: {
+                    add_to_calendar: true,
+                    calendar_start_date_time: new Date().toISOString(),
+                    calendar_end_date_time: new Date(Date.now() + 3600000).toISOString(),
+                    calendar_location: 'Room 101'
+                }
+            });
+
+            expect(googleCalendarService.createOrUpdateCalendarEvent).toHaveBeenCalledWith(
+                userId,
+                expect.objectContaining({
+                    announcementId: announcement.id,
+                    title: 'Calendar Test',
+                    content: 'Test content',
+                    location: 'Room 101'
+                })
+            );
+        });
+
+        it('should not create calendar event when add_to_calendar is false', async () => {
+            await announcementService.createAnnouncement({
+                title: 'No Calendar Test',
+                content: 'Test content',
+                category: 'notice',
+                course_id: courseId,
+                created_by: userId,
+                platform_ids: [platformWhatsappId],
+                metadata: {
+                    add_to_calendar: false
+                }
+            });
+
+            expect(googleCalendarService.createOrUpdateCalendarEvent).not.toHaveBeenCalled();
+        });
+
+        it('should update calendar event on announcement update when add_to_calendar is true', async () => {
+            const announcement = await announcementService.createAnnouncement({
+                title: 'Original',
+                content: 'Original content',
+                category: 'notice',
+                course_id: courseId,
+                created_by: userId,
+                platform_ids: [platformWhatsappId],
+                metadata: {
+                    add_to_calendar: true,
+                    calendar_start_date_time: new Date().toISOString(),
+                    calendar_end_date_time: new Date(Date.now() + 3600000).toISOString()
+                }
+            });
+
+            // Manually set the event ID to simulate existing event
+            setCalendarEventId(announcement.id, 'cal_event_123');
+
+            await announcementService.updateAnnouncement(announcement.id, {
+                title: 'Updated',
+                content: 'Updated content',
+                category: 'notice',
+                course_id: courseId,
+                platform_ids: [platformWhatsappId],
+                metadata: {
+                    add_to_calendar: true,
+                    calendar_start_date_time: new Date().toISOString(),
+                    calendar_end_date_time: new Date(Date.now() + 3600000).toISOString()
+                }
+            });
+
+            expect(googleCalendarService.createOrUpdateCalendarEvent).toHaveBeenLastCalledWith(
+                userId,
+                expect.objectContaining({
+                    announcementId: announcement.id,
+                    eventId: 'cal_event_123',
+                    title: 'Updated'
+                })
+            );
+        });
+
+        it('should delete calendar event when add_to_calendar is unchecked on update', async () => {
+            const announcement = await announcementService.createAnnouncement({
+                title: 'To Remove',
+                content: 'Content',
+                category: 'notice',
+                course_id: courseId,
+                created_by: userId,
+                platform_ids: [platformWhatsappId],
+                metadata: {
+                    add_to_calendar: true,
+                    calendar_start_date_time: new Date().toISOString(),
+                    calendar_end_date_time: new Date(Date.now() + 3600000).toISOString()
+                }
+            });
+
+            setCalendarEventId(announcement.id, 'cal_event_456');
+
+            await announcementService.updateAnnouncement(announcement.id, {
+                title: 'To Remove',
+                content: 'Content',
+                category: 'notice',
+                course_id: courseId,
+                platform_ids: [platformWhatsappId],
+                metadata: {
+                    add_to_calendar: false
+                }
+            });
+
+            expect(googleCalendarService.deleteCalendarEvent).toHaveBeenCalledWith(
+                userId,
+                expect.objectContaining({
+                    announcementId: announcement.id,
+                    eventId: 'cal_event_456'
+                })
+            );
+        });
+
+        it('should delete calendar event when announcement is deleted', async () => {
+            const announcement = await announcementService.createAnnouncement({
+                title: 'To Delete',
+                content: 'Content',
+                category: 'notice',
+                course_id: courseId,
+                created_by: userId,
+                platform_ids: [platformWhatsappId],
+                metadata: {
+                    add_to_calendar: true,
+                    calendar_start_date_time: new Date().toISOString(),
+                    calendar_end_date_time: new Date(Date.now() + 3600000).toISOString()
+                }
+            });
+
+            setCalendarEventId(announcement.id, 'cal_event_789');
+
+            await announcementService.deleteAnnouncement(announcement.id);
+
+            expect(googleCalendarService.deleteCalendarEvent).toHaveBeenCalledWith(
+                userId,
+                expect.objectContaining({
+                    announcementId: announcement.id,
+                    eventId: 'cal_event_789'
+                })
+            );
+        });
+
+        it('should gracefully handle calendar service errors during create (announcement still saved)', async () => {
+            googleCalendarService.createOrUpdateCalendarEvent = vi.fn().mockRejectedValue(new Error('Calendar API error'));
+
+            const announcement = await announcementService.createAnnouncement({
+                title: 'Calendar Error Test',
+                content: 'Test content',
+                category: 'notice',
+                course_id: courseId,
+                created_by: userId,
+                platform_ids: [platformWhatsappId],
+                metadata: {
+                    add_to_calendar: true,
+                    calendar_start_date_time: new Date().toISOString(),
+                    calendar_end_date_time: new Date(Date.now() + 3600000).toISOString()
+                }
+            });
+
+            // Announcement should still be created even if calendar fails
+            expect(announcement).toBeDefined();
+            expect(announcement.title).toBe('Calendar Error Test');
+        });
     });
 });

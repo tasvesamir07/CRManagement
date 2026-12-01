@@ -394,6 +394,165 @@
   animation: slideUpFade 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
+/* NProgress Custom Styles */
+#nprogress {
+  pointer-events: none;
+}
+
+#nprogress .bar {
+  background: linear-gradient(90deg, var(--color-primary) 0%, var(--color-accent-cyan) 100%);
+  position: fixed;
+  z-index: 9999;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 3px;
+  box-shadow: 0 0 10px var(--color-primary), 0 0 5px var(--color-primary);
+}
+
+#nprogress .peg {
+  display: block;
+  position: absolute;
+  right: 0;
+  width: 100px;
+  height: 100%;
+  box-shadow: 0 0 10px var(--color-primary), 0 0 5px var(--color-primary);
+  opacity: 1;
+  transform: rotate(3deg) translate(0px, -4px);
+}
+
+#nprogress .spinner {
+  display: none;
+}
+
+/* Reduced motion support */
+@media (prefers-reduced-motion: reduce) {
+  .animate-float-slow,
+  .animate-float-reverse,
+  .animate-pulse-glow,
+  .animate-slide-up,
+  .route-enter-active,
+  .glass-card:hover,
+  .shimmer-bg,
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
+  
+  #nprogress .bar {
+    animation: none;
+    transition: none;
+  }
+}
+
+/* Focus visible styles for accessibility */
+*:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+/* Touch target minimum */
+.touch-target {
+  min-height: 44px;
+  min-width: 44px;
+}
+
+/* High contrast mode support */
+@media (prefers-contrast: high) {
+  :root {
+    --color-hairline: #000;
+    --color-hairline-strong: #000;
+    --color-primary: #006633;
+    --color-accent-cyan: #006699;
+  }
+  
+  [data-theme="dark"] {
+    --color-hairline: #fff;
+    --color-hairline-strong: #fff;
+    --color-primary: #66ff99;
+    --color-accent-cyan: #66ccff;
+  }
+  
+  .glass-card,
+  .glass-panel,
+  .glass-input {
+    border-width: 2px;
+  }
+}
+
+/* Print styles */
+@media print {
+  .no-print {
+    display: none !important;
+  }
+}
+
+/* View Transitions API Support */
+@supports (view-transition-name: test) {
+  .view-transition-container {
+    position: relative;
+    width: 100%;
+    height: 100%;
+  }
+  
+  .view-transition-container::view-transition-old(root),
+  .view-transition-container::view-transition-new(root) {
+    animation-duration: 300ms;
+    animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  
+  .view-transition-container::view-transition-old(root) {
+    animation-name: -ua-view-transition-fade-out, -ua-view-transition-slide-out;
+  }
+  
+  .view-transition-container::view-transition-new(root) {
+    animation-name: -ua-view-transition-fade-in, -ua-view-transition-slide-in;
+  }
+  
+  /* Custom transition for specific elements */
+  .view-transition-container::view-transition-group(page-*) {
+    animation-duration: 300ms;
+    animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  
+  /* Animate shared elements across routes */
+  .shared-element {
+    view-transition-name: var(--shared-element-name);
+  }
+  
+  /* Disable transitions for specific elements */
+  .no-transition {
+    view-transition-name: none;
+  }
+}
+
+/* Fallback animations for browsers without View Transitions API */
+@media not all and (view-transition-name: test) {
+  .route-enter-active {
+    animation: routeFadeIn 300ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+}
+
+@keyframes routeFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* Page transition states */
+.view-transition-active * {
+  pointer-events: none;
+}
+
+.view-transition-active .skip-transition {
+  view-transition-name: none;
+}
+
 
 
 

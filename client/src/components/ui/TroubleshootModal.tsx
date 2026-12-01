@@ -1,6 +1,7 @@
 import { createPortal } from 'react-dom';
 import { AlertTriangle, X } from 'lucide-react';
 import { troubleshootError } from '../logs/logsHelpers';
+import FocusTrap from './FocusTrap';
 
 interface TroubleshootModalProps {
   errorMessage: string | null;
@@ -14,7 +15,8 @@ export default function TroubleshootModal({ errorMessage, onClose }: Troubleshoo
 
   return createPortal(
     <div className="fixed inset-0 bg-ink/40 backdrop-blur-xs flex items-center justify-center z-50 p-4">
-      <div className="bg-canvas border border-hairline rounded-lg w-full max-w-md shadow-xl p-6 relative">
+      <FocusTrap onDeactivate={onClose} clickOutsideDeactivates={true}>
+        <div className="bg-canvas border border-hairline rounded-lg w-full max-w-md shadow-xl p-6 relative">
         <button onClick={onClose} className="absolute top-4 right-4 p-1 hover:bg-canvas-soft rounded cursor-pointer">
           <X className="w-4 h-4 text-ink-mute" />
         </button>
@@ -57,6 +59,7 @@ export default function TroubleshootModal({ errorMessage, onClose }: Troubleshoo
           </button>
         </div>
       </div>
+      </FocusTrap>
     </div>,
     document.body
   );

@@ -1,5 +1,6 @@
 import { useState, useRef, Suspense } from 'react';
 import { Outlet, Link, useLocation, useNavigate, type Location } from 'react-router-dom';
+import { PrefetchLink } from '../ui/PrefetchLink';
 import { useAuth, type User } from '../../context/AuthContext';
 import ErrorBoundary from '../ui/ErrorBoundary';
 import {
@@ -14,6 +15,7 @@ import useDashboardTheme from '../../hooks/useDashboardTheme';
 import MobileDrawer from './MobileDrawer';
 import { useWebSocket } from '../../hooks/useWebSocket';
 import toast from 'react-hot-toast';
+import CommandPalette from '../ui/CommandPalette';
 
 interface NavigationItem {
   name: string;
@@ -126,9 +128,9 @@ const DashboardLayout = () => {
           <button onClick={handleToggleTheme} className="p-2 text-ink-mute hover:text-ink rounded-xl hover:bg-canvas-soft transition-colors cursor-pointer" title={theme === 'light' ? 'Dark Mode' : 'Light Mode'}>
             {theme === 'light' ? <Moon className="w-4.5 h-4.5 text-accent-violet" /> : <Sun className="w-4.5 h-4.5 text-amber-400" />}
           </button>
-          <Link to="/profile" className="p-2 text-ink-mute hover:text-ink rounded-xl hover:bg-canvas-soft transition-colors" title="Profile Settings">
+          <PrefetchLink to="/profile" className="p-2 text-ink-mute hover:text-ink rounded-xl hover:bg-canvas-soft transition-colors" title="Profile Settings">
             <UserIcon className="w-4.5 h-4.5" />
-          </Link>
+          </PrefetchLink>
         </div>
       </div>
 
@@ -138,36 +140,36 @@ const DashboardLayout = () => {
       <nav aria-label="Mobile navigation" className="md:hidden fixed bottom-0 left-0 right-0 glass-panel border-t border-white/10 py-2.5 px-3 flex items-center justify-around z-40 pb-[calc(env(safe-area-inset-bottom,0px)+8px)] shadow-2xl backdrop-blur-2xl">
         {user?.role === 'admin' ? (
           <>
-            <Link to="/dashboard" className={`flex flex-col items-center transition-colors ${location.pathname === '/dashboard' ? 'text-primary font-bold' : 'text-ink-mute'}`}>
+            <PrefetchLink to="/dashboard" className={`flex flex-col items-center transition-colors ${location.pathname === '/dashboard' ? 'text-primary font-bold' : 'text-ink-mute'}`}>
               <LayoutDashboard className="w-5 h-5" /><span className="text-[10px] mt-1">Overview</span>
-            </Link>
-            <Link to="/logs" className={`flex flex-col items-center transition-colors ${location.pathname === '/logs' ? 'text-primary font-bold' : 'text-ink-mute'}`}>
+            </PrefetchLink>
+            <PrefetchLink to="/logs" className={`flex flex-col items-center transition-colors ${location.pathname === '/logs' ? 'text-primary font-bold' : 'text-ink-mute'}`}>
               <ClipboardList className="w-5 h-5" /><span className="text-[10px] mt-1">Logs</span>
-            </Link>
-            <Link to="/admin/users" className={`flex flex-col items-center transition-colors ${location.pathname === '/admin/users' ? 'text-primary font-bold' : 'text-ink-mute'}`}>
+            </PrefetchLink>
+            <PrefetchLink to="/admin/users" className={`flex flex-col items-center transition-colors ${location.pathname === '/admin/users' ? 'text-primary font-bold' : 'text-ink-mute'}`}>
               <Shield className="w-5 h-5" /><span className="text-[10px] mt-1">Admin</span>
-            </Link>
-            <Link to="/profile" className={`flex flex-col items-center transition-colors ${location.pathname === '/profile' ? 'text-primary font-bold' : 'text-ink-mute'}`}>
+            </PrefetchLink>
+            <PrefetchLink to="/profile" className={`flex flex-col items-center transition-colors ${location.pathname === '/profile' ? 'text-primary font-bold' : 'text-ink-mute'}`}>
               <UserIcon className="w-5 h-5" /><span className="text-[10px] mt-1">Profile</span>
-            </Link>
+            </PrefetchLink>
             <button onClick={handleLogout} className="flex flex-col items-center text-ink-mute hover:text-rose-500 transition-colors cursor-pointer">
               <LogOut className="w-5 h-5" /><span className="text-[10px] mt-1">Exit</span>
             </button>
           </>
         ) : (
           <>
-            <Link to="/dashboard" className={`flex flex-col items-center transition-colors ${location.pathname === '/dashboard' ? 'text-primary font-bold' : 'text-ink-mute'}`}>
+            <PrefetchLink to="/dashboard" className={`flex flex-col items-center transition-colors ${location.pathname === '/dashboard' ? 'text-primary font-bold' : 'text-ink-mute'}`}>
               <LayoutDashboard className="w-5 h-5" /><span className="text-[10px] mt-1">Overview</span>
-            </Link>
-            <Link to="/announcement/new" className={`flex flex-col items-center transition-colors ${location.pathname === '/announcement/new' ? 'text-primary font-bold' : 'text-ink-mute'}`}>
+            </PrefetchLink>
+            <PrefetchLink to="/announcement/new" className={`flex flex-col items-center transition-colors ${location.pathname === '/announcement/new' ? 'text-primary font-bold' : 'text-ink-mute'}`}>
               <Megaphone className="w-5 h-5" /><span className="text-[10px] mt-1">Broadcast</span>
-            </Link>
-            <Link to="/courses" className={`flex flex-col items-center transition-colors ${location.pathname === '/courses' ? 'text-primary font-bold' : 'text-ink-mute'}`}>
+            </PrefetchLink>
+            <PrefetchLink to="/courses" className={`flex flex-col items-center transition-colors ${location.pathname === '/courses' ? 'text-primary font-bold' : 'text-ink-mute'}`}>
               <BookOpen className="w-5 h-5" /><span className="text-[10px] mt-1">Courses</span>
-            </Link>
-            <Link to="/platforms" className={`flex flex-col items-center transition-colors ${location.pathname === '/platforms' ? 'text-primary font-bold' : 'text-ink-mute'}`}>
+            </PrefetchLink>
+            <PrefetchLink to="/platforms" className={`flex flex-col items-center transition-colors ${location.pathname === '/platforms' ? 'text-primary font-bold' : 'text-ink-mute'}`}>
               <Radio className="w-5 h-5" /><span className="text-[10px] mt-1">Platforms</span>
-            </Link>
+            </PrefetchLink>
             <button onClick={() => setMoreMenuOpen(true)} className={`flex flex-col items-center transition-colors ${moreMenuOpen ? 'text-primary font-bold' : 'text-ink-mute'} cursor-pointer`}>
               <Menu className="w-5 h-5" /><span className="text-[10px] mt-1">More</span>
             </button>
@@ -178,7 +180,7 @@ const DashboardLayout = () => {
       {/* Desktop Futuristic Glass Sidebar */}
       <aside className="hidden md:flex md:w-56 lg:w-64 md:flex-col md:fixed md:inset-y-0 glass-panel border-r border-white/10 dark:border-white/5 z-30 backdrop-blur-2xl shadow-2xl">
         <div className="flex-1 flex flex-col min-h-0">
-          <Link to="/" className="flex items-center h-20 flex-shrink-0 px-6 border-b border-hairline/60 gap-3 group">
+          <PrefetchLink to="/" className="flex items-center h-20 flex-shrink-0 px-6 border-b border-hairline/60 gap-3 group">
             <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-primary via-emerald-400 to-accent-cyan flex items-center justify-center text-on-primary font-extrabold text-lg shadow-lg shadow-primary/30 group-hover:scale-105 transition-transform">
               CR
             </div>
@@ -186,14 +188,14 @@ const DashboardLayout = () => {
               <span className="text-base font-extrabold tracking-tight text-ink block leading-none">CR Dashboard</span>
               <span className="text-[10px] font-mono text-primary font-bold tracking-wider uppercase mt-1 block">Pro Console</span>
             </div>
-          </Link>
+          </PrefetchLink>
 
           <nav aria-label="Main navigation" className="flex-1 px-3 py-6 space-y-1.5 overflow-y-auto">
             {navigation.map((item) => {
               const isActive = location.pathname === item.href;
               const Icon = item.icon;
               return (
-                <Link key={item.name} to={item.href} aria-current={isActive ? 'page' : undefined}
+                <PrefetchLink key={item.name} to={item.href} aria-current={isActive ? 'page' : undefined}
                   className={`group flex items-center px-3.5 py-3 text-xs font-bold rounded-xl transition-all duration-200 ${
                     isActive
                       ? 'bg-gradient-to-r from-primary/20 via-primary/10 to-transparent text-primary border-l-4 border-l-primary shadow-sm shadow-primary/10'
@@ -202,7 +204,7 @@ const DashboardLayout = () => {
                 >
                   <Icon className={`mr-3 h-4.5 w-4.5 transition-colors ${isActive ? 'text-primary' : 'text-ink-mute group-hover:text-ink'}`} />
                   {item.name}
-                </Link>
+                </PrefetchLink>
               );
             })}
             <hr className="border-hairline/60 my-4" />
@@ -210,7 +212,7 @@ const DashboardLayout = () => {
               const isActive = location.pathname === item.href;
               const Icon = item.icon;
               return (
-                <Link key={item.name} to={item.href} aria-current={isActive ? 'page' : undefined}
+                <PrefetchLink key={item.name} to={item.href} aria-current={isActive ? 'page' : undefined}
                   className={`group flex items-center px-3.5 py-3 text-xs font-bold rounded-xl transition-all duration-200 ${
                     isActive
                       ? 'bg-gradient-to-r from-primary/20 via-primary/10 to-transparent text-primary border-l-4 border-l-primary shadow-sm shadow-primary/10'
@@ -219,7 +221,7 @@ const DashboardLayout = () => {
                 >
                   <Icon className={`mr-3 h-4.5 w-4.5 transition-colors ${isActive ? 'text-primary' : 'text-ink-mute group-hover:text-ink'}`} />
                   {item.name}
-                </Link>
+                </PrefetchLink>
               );
             })}
           </nav>
@@ -294,6 +296,7 @@ const DashboardLayout = () => {
           </ErrorBoundary>
         </main>
       </div>
+      <CommandPalette />
     </div>
   );
 };

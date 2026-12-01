@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import { User as UserIcon } from 'lucide-react';
 import { type User } from '../../context/AuthContext';
+import FocusTrap from '../ui/FocusTrap';
 
 interface MobileDrawerProps {
   open: boolean;
@@ -19,10 +20,11 @@ export default function MobileDrawer({ open, onClose, user, onLogout }: MobileDr
 
   return (
     <div className="md:hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-end animate-in fade-in duration-200" onClick={onClose}>
-      <div
-        className="bg-canvas/95 backdrop-blur-xl w-full rounded-t-3xl border-t border-hairline/80 p-5 space-y-4 max-h-[82vh] overflow-y-auto animate-in slide-in-from-bottom duration-200 shadow-2xl pb-[calc(env(safe-area-inset-bottom,0px)+16px)]"
-        onClick={(e: React.MouseEvent) => e.stopPropagation()}
-      >
+      <FocusTrap onDeactivate={onClose}>
+        <div
+          className="bg-canvas/95 backdrop-blur-xl w-full rounded-t-3xl border-t border-hairline/80 p-5 space-y-4 max-h-[82vh] overflow-y-auto animate-in slide-in-from-bottom duration-200 shadow-2xl pb-[calc(env(safe-area-inset-bottom,0px)+16px)]"
+          onClick={(e: React.MouseEvent) => e.stopPropagation()}
+        >
         <div className="flex items-center justify-between border-b border-hairline/60 pb-3">
           <div className="flex items-center gap-2">
             <span className="w-2 h-2 rounded-full bg-primary animate-pulse" />
@@ -140,6 +142,7 @@ export default function MobileDrawer({ open, onClose, user, onLogout }: MobileDr
           </button>
         </div>
       </div>
+      </FocusTrap>
     </div>
   );
 }

@@ -247,8 +247,22 @@ async function migrate() {
                 state TEXT NOT NULL UNIQUE,
                 expires_at TIMESTAMPTZ NOT NULL
             );
+            CREATE TABLE IF NOT EXISTS user_google_tokens (
+                id SERIAL PRIMARY KEY,
+                user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                access_token TEXT NOT NULL,
+                refresh_token TEXT,
+                expiry_date TIMESTAMPTZ,
+                scope TEXT,
+                created_at TIMESTAMPTZ DEFAULT NOW(),
+                updated_at TIMESTAMPTZ DEFAULT NOW(),
+                UNIQUE(user_id)
+            );
 
             -- Alter tables for compatibility if they already exist
+            ALTER TABLE announcements ADD COLUMN IF NOT EXISTS google_calendar_event_id TEXT;
+            CREATE INDEX IF NOT EXISTS idx_announcements_google_calendar_event_id ON announcements(google_calendar_event_id);
+            CREATE INDEX IF NOT EXISTS idx_user_google_tokens_user_id ON user_google_tokens(user_id);
             ALTER TABLE announcements DROP CONSTRAINT IF EXISTS announcements_file_id_fkey, ADD CONSTRAINT announcements_file_id_fkey FOREIGN KEY (file_id) REFERENCES files(id) ON DELETE SET NULL;
             ALTER TABLE platforms ADD COLUMN IF NOT EXISTS course_id INTEGER REFERENCES courses(id);
             ALTER TABLE courses ADD COLUMN IF NOT EXISTS default_platform_ids INTEGER[] DEFAULT '{}';

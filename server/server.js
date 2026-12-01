@@ -44,6 +44,8 @@ const fileService = require('./src/services/file.service');
 logger.debug('  file.service loaded');
 const announcementService = require('./src/services/announcement.service');
 logger.debug('  announcement.service loaded');
+const googleCalendarService = require('./src/services/googleCalendar.service');
+logger.debug('  googleCalendar.service loaded');
 const metrics = require('./src/services/metrics.service');
 logger.debug('All modules loaded');
 
@@ -259,6 +261,7 @@ const studentsRoutes = require('./src/routes/students.routes'); logger.debug('  
 const examRoutinesRoutes = require('./src/routes/examRoutines.routes'); logger.debug('  examRoutines.routes loaded');
 const attendanceRoutes = require('./src/routes/attendance.routes'); logger.debug('  attendance.routes loaded');
 const canvaRoutes = require('./src/routes/canva.routes'); logger.debug('  canva.routes loaded');
+const googleCalendarRoutes = require('./src/routes/googleCalendar.routes'); logger.debug('  googleCalendar.routes loaded');
 
 // Mount routes (both legacy /api and versioned /api/v1)
 const mountRoutes = (prefix) => {
@@ -277,6 +280,7 @@ const mountRoutes = (prefix) => {
   app.use(`${prefix}/exam-routines`, examRoutinesRoutes);
   app.use(`${prefix}/attendance`, attendanceRoutes);
   app.use(`${prefix}/canva`, canvaRoutes);
+  app.use(`${prefix}/google-calendar`, googleCalendarRoutes);
 };
 mountRoutes('/api');
 mountRoutes('/api/v1');
@@ -384,12 +388,13 @@ announcementService.setWsBroadcaster((payload) => {
 // Start services (Skip WhatsApp client on Vercel as it requires persistent session/WebSocket)
 // Short 2s delay after server startup to allow DB and HTTP server listeners to settle
 setTimeout(() => {
-    logger.info('Initializing WhatsApp, Telegram, and Messenger clients...');
+    logger.info('Initializing WhatsApp, Telegram, Messenger, and Google Calendar clients...');
     if (!isVercel) {
         whatsappService.initWhatsApp();
     }
     telegramService.initTelegram();
     messengerService.initMessenger();
+    googleCalendarService.initOAuthClient();
 }, 2000);
 
 // Skip active crons and recursive schedulers on Vercel as it is an ephemeral serverless environment

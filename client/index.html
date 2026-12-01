@@ -7,6 +7,18 @@
     <meta name="theme-color" content="#3ecf8e" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <title>CR Announcement Dashboard - Broadcast Class Notices</title>
+    
+    <!-- Preconnect to Google Fonts for faster font loading -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    
+    <!-- Preload critical fonts -->
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="https://fonts.gstatic.com/s/plusjakartasans/v9/N_l5PqJba-pK6DhyQRl6ekL_mL-3.woff2" />
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="https://fonts.gstatic.com/s/jetbrainsmono/v25/tDbD2oWUg0MKqD6T4HhZItoYzH1LTUuK.woff2" />
+    
+    <!-- DNS prefetch for API domain -->
+    <link rel="dns-prefetch" href="https://api.announce.example.com" />
+    
     <script>
       (function() {
         var theme = localStorage.getItem('cr_theme');

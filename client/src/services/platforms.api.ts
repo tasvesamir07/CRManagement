@@ -42,6 +42,10 @@ export const platformsAPI = {
     const res = await api.post('/platforms/whatsapp/clear-session');
     return res.data;
   },
+  forceReconnectWhatsApp: async () => {
+    const res = await api.post('/platforms/whatsapp/force-reconnect');
+    return res.data;
+  },
   pairWhatsApp: async (phoneNumber: string) => {
     const res = await api.post('/platforms/whatsapp/pair', { phoneNumber });
     return res.data;

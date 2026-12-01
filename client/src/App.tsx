@@ -5,6 +5,7 @@ import { AuthProvider, useAuth } from './context/AuthContext';
 import { UploadProvider } from './context/UploadContext';
 import ErrorBoundary from './components/ui/ErrorBoundary';
 import DashboardLayout from './components/dashboard/DashboardLayout';
+import { RouteLoadingBar } from './components/ui/RouteLoadingBar';
 
 const Login = lazy(() => import('./components/auth/Login'));
 const Register = lazy(() => import('./components/auth/Register'));
@@ -118,6 +119,7 @@ function App() {
     <AuthProvider>
       <UploadProvider>
         <Router>
+          <RouteLoadingBar />
           <Toaster
             position={toastPosition}
             toastOptions={{

@@ -15,7 +15,9 @@ async function simulateQuery(text, params = []) {
     const handlers = [auth, course, platform, file, announcement, misc];
     for (const handler of handlers) {
         const result = handler.handle(normalizedText, params, db, ctx);
-        if (result !== null) return result;
+        if (result !== null) {
+            return result;
+        }
     }
 
     logger.warn({ query: text.slice(0, 200), params }, 'Unhandled JSON DB query');

@@ -309,6 +309,27 @@ router.post('/whatsapp/clear-session', authMiddleware, async (req, res) => {
 
 /**
  * @openapi
+ * /platforms/whatsapp/force-reconnect:
+ *   post:
+ *     tags: [Platforms]
+ *     summary: Force WhatsApp engine to reconnect (clear session + re-initialize)
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       200:
+ *         description: WhatsApp force reconnect initiated
+ */
+router.post('/whatsapp/force-reconnect', authMiddleware, async (req, res) => {
+    try {
+        await whatsappService.forceReconnect();
+        return res.json({ message: 'WhatsApp force reconnect initiated' });
+    } catch (err) {
+        return handleServerError(res, err);
+    }
+});
+
+/**
+ * @openapi
  * /platforms/{id}:
  *   put:
  *     tags: [Platforms]

@@ -94,6 +94,65 @@ function handle(text, params, db, { writeJsonDb }) {
         db.system_settings = db.system_settings.filter(s => s.key !== 'whatsapp_creds');
         writeJsonDb(db); return { rows: [] };
     }
+
+    // User Google Tokens
+    if (text.includes('INSERT INTO user_google_tokens')) {
+        if (!db.user_google_tokens) {
+            db.user_google_tokens = [];
+        }
+        const existingIdx = db.user_google_tokens.findIndex(t => t.user_id === parseInt(params[0]));
+        const tokenRecord = {
+            id: existingIdx !== -1 ? db.user_google_tokens[existingIdx].id : (db.user_google_tokens.reduce((max, t) => Math.max(max, t.id || 0), 0) + 1),
+            user_id: parseInt(params[0]),
+            access_token: params[1],
+            refresh_token: params[2] || null,
+            expiry_date: params[3] || null,
+            scope: params[4] || null,
+            created_at: new Date().toISOString(),
+            updated_at: new Date().toISOString()
+        };
+        if (existingIdx !== -1) {
+            db.user_google_tokens[existingIdx] = tokenRecord;
+        } else {
+            db.user_google_tokens.push(tokenRecord);
+        }
+        writeJsonDb(db); return { rows: [tokenRecord] };
+    }
+    if (text.includes('FROM user_google_tokens') && text.includes('user_id =')) {
+        console.log('DEBUG MISC SELECT: params[0]=', params[0], 'user_google_tokens=', JSON.stringify(db.user_google_tokens));
+        const userId = parseInt(params[0]);
+        const tokens = db.user_google_tokens.filter(t => t.user_id === userId);
+        console.log('DEBUG MISC SELECT: tokens found=', tokens.length);
+        return { rows: tokens };
+    }
+    if (text.includes('DELETE FROM user_google_tokens') && text.includes('user_id =')) {
+        const userId = parseInt(params[0]);
+        const deleted = db.user_google_tokens.filter(t => t.user_id === userId);
+        db.user_google_tokens = db.user_google_tokens.filter(t => t.user_id !== userId);
+        writeJsonDb(db); return { rows: deleted };
+    }
+    if (text.includes('UPDATE announcements SET') && text.includes('google_calendar_event_id')) {
+        // Handle UPDATE announcements SET google_calendar_event_id = ... WHERE id = ...
+        const idMatch = text.match(/WHERE id = \$(\d+)/);
+        const annId = idMatch ? parseInt(params[parseInt(idMatch[1]) - 1]) : null;
+        const eventIdMatch = text.match(/google_calendar_event_id = \$(\d+)/);
+        const eventId = eventIdMatch ? params[parseInt(eventIdMatch[1]) - 1] : null;
+        if (annId !== null) {
+            const ann = db.announcements.find(a => a.id === annId);
+            if (ann) { ann.google_calendar_event_id = eventId; ann.updated_at = new Date().toISOString(); writeJsonDb(db); return { rows: [ann] }; }
+        }
+        return { rows: [] };
+    }
+    if (text.includes('UPDATE announcements SET google_calendar_event_id = NULL')) {
+        const idMatch = text.match(/WHERE id = \$(\d+)/);
+        const annId = idMatch ? parseInt(params[parseInt(idMatch[1]) - 1]) : null;
+        if (annId !== null) {
+            const ann = db.announcements.find(a => a.id === annId);
+            if (ann) { ann.google_calendar_event_id = null; ann.updated_at = new Date().toISOString(); writeJsonDb(db); return { rows: [ann] }; }
+        }
+        return { rows: [] };
+    }
+
     return null;
 }
 

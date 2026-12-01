@@ -15,6 +15,8 @@ let wsBroadcaster = null;
 let isMockMode = isVercel;
 let hasEverBeenConnected = false;
 let relayPollTimer = null;
+let _consecutive401Count = 0;
+let _initInProgress = false;
 
 function setWsBroadcaster(broadcaster) {
     wsBroadcaster = broadcaster;
@@ -27,6 +29,14 @@ function broadcastStatus() {
             data: { status: connectionStatus, qr: latestQr, isMock: isMockMode }
         });
     }
+}
+
+function getStatus() {
+    return { status: connectionStatus, qr: latestQr, isMock: isMockMode };
+}
+
+function isMock() {
+    return isMockMode;
 }
 
 // ---- RELAY MODE (proxy through external VPS) ----
@@ -59,12 +69,18 @@ if (isRelayMode) {
 
     const initWhatsApp = async () => {
         if (isMockMode) return;
-        appLogger.info({ relayUrl: RELAY_URL }, 'Using remote relay');
-        isMockMode = false;
-        connectionStatus = 'CONNECTING';
-        broadcastStatus();
-        relayPollTimer = setInterval(pollRelayStatus, 3000);
-        setTimeout(pollRelayStatus, 1000);
+        if (_initInProgress) return;
+        _initInProgress = true;
+        try {
+            appLogger.info({ relayUrl: RELAY_URL }, 'Using remote WhatsApp relay');
+            isMockMode = false;
+            connectionStatus = 'CONNECTING';
+            broadcastStatus();
+            relayPollTimer = setInterval(pollRelayStatus, 3000);
+            setTimeout(pollRelayStatus, 1000);
+        } finally {
+            _initInProgress = false;
+        }
     };
 
     const requestPairingCode = async (phoneNumber) => {
@@ -130,6 +146,15 @@ if (isRelayMode) {
 
     const clearSession = async () => {
         await relayFetch('/clear-session', { method: 'POST' });
+        connectionStatus = 'DISCONNECTED';
+        latestQr = '';
+        isMockMode = false;
+        broadcastStatus();
+    };
+
+    const forceReconnect = async () => {
+        await clearSession();
+        await initWhatsApp();
     };
 
     const destroyWhatsApp = async () => {
@@ -140,11 +165,12 @@ if (isRelayMode) {
         initWhatsApp,
         sendMessageToGroup,
         getChats,
-        getStatus: () => ({ status: connectionStatus, qr: latestQr, isMock: isMockMode }),
-        isMock: () => isMockMode,
+        getStatus,
+        isMock,
         setWsBroadcaster,
         restartWhatsApp,
         clearSession,
+        forceReconnect,
         destroyWhatsApp,
         requestPairingCode
     };
@@ -152,6 +178,7 @@ if (isRelayMode) {
 // ---- DIRECT BAILEYS MODE (existing implementation) ----
 } else {
     let makeWASocket, DisconnectReason, Browsers;
+    let baileysLoadError = null;
     if (!isVercel) {
         try {
             const baileys = require('@whiskeysockets/baileys');
@@ -159,14 +186,16 @@ if (isRelayMode) {
             DisconnectReason = baileys.DisconnectReason;
             Browsers = baileys.Browsers;
         } catch (err) {
-            appLogger.error({ err: err.message }, 'Failed to load @whiskeysockets/baileys');
+            baileysLoadError = err;
+            appLogger.error({ err: err.message }, 'Failed to load @whiskeysockets/baileys. WhatsApp will not work.');
         }
     }
 
     let sock = null;
     let globalKeysFlush = null;
-    let _consecutive401Count = 0;
     let reconnectTimer = null;
+    let _consecutive401Count = 0;
+    let _initInProgress = false;
     const pairingResolve = null;
 
     const AUTH_FOLDER = path.join(__dirname, '../../../.baileys_auth');
@@ -297,7 +326,15 @@ if (isRelayMode) {
     }
 
     async function initWhatsApp() {
-        if (isMockMode) {
+        if (isVercel) {
+            appLogger.warn('WhatsApp service: Vercel serverless detected. WhatsApp requires a persistent server. Running in Mock Mode.');
+            connectionStatus = 'DISCONNECTED';
+            isMockMode = true;
+            broadcastStatus();
+            return;
+        }
+
+        if (isMockMode && !hasEverBeenConnected) {
             appLogger.warn('WhatsApp service running in Mock Mode. Skipping initialization.');
             connectionStatus = 'DISCONNECTED';
             broadcastStatus();
@@ -309,14 +346,31 @@ if (isRelayMode) {
             return;
         }
 
-        appLogger.info('Initializing WhatsApp Client (Baileys)...');
-        connectionStatus = 'CONNECTING';
-        broadcastStatus();
+        if (_initInProgress) {
+            appLogger.info('WhatsApp initialization already in progress.');
+            return;
+        }
 
+        if (!makeWASocket) {
+            const errMsg = baileysLoadError
+                ? `WhatsApp engine failed to load: ${baileysLoadError.message}. Ensure @whiskeysockets/baileys is installed and the server is running on a persistent host (not serverless/Vercel).`
+                : 'WhatsApp engine (Baileys) is not available.';
+            appLogger.error({ err: baileysLoadError }, errMsg);
+            connectionStatus = 'DISCONNECTED';
+            isMockMode = true;
+            broadcastStatus();
+            return;
+        }
+
+        _initInProgress = true;
         try {
+            appLogger.info('Initializing WhatsApp Client (Baileys)...');
+            connectionStatus = 'CONNECTING';
+            broadcastStatus();
+
             const { state, saveCreds } = await useDbAuthState();
             const { fetchLatestBaileysVersion } = require('@whiskeysockets/baileys');
-            
+
             let version;
             try {
                 const verResult = await fetchLatestBaileysVersion();
@@ -357,7 +411,7 @@ if (isRelayMode) {
                     appLogger.warn('WhatsApp connection stuck in CONNECTING state. Auto-clearing session to refresh credentials.');
                     clearSession().catch(() => {});
                 }
-            }, 25000);
+            }, 30000);
 
             sock.ev.on('creds.update', (update) => {
                 const wasQrReady = connectionStatus === 'QR_READY';
@@ -394,6 +448,7 @@ if (isRelayMode) {
                     connectionStatus = 'CONNECTED';
                     latestQr = '';
                     hasEverBeenConnected = true;
+                    _consecutive401Count = 0;
                     broadcastStatus();
                     if (pairingResolve) {
                         pairingResolve({ code: '' });
@@ -411,9 +466,9 @@ if (isRelayMode) {
 
                     if (statusCode === DisconnectReason.loggedOut) {
                         _consecutive401Count++;
-                        appLogger.error({ err: errMsg }, 'WhatsApp connection error');
-                        appLogger.warn({ reason: statusCode, wasConnected: hasEverBeenConnected, consecutive401: _consecutive401Count }, 'WhatsApp disconnected');
-                        
+                        appLogger.error({ err: errMsg }, 'WhatsApp connection error - logged out');
+                        appLogger.warn({ reason: statusCode, wasConnected: hasEverBeenConnected, consecutive401: _consecutive401Count }, 'WhatsApp disconnected (logged out)');
+
                         try {
                             const db = require('../config/database');
                             if (process.env.DATABASE_URL && !db.useJsonDb()) {
@@ -452,6 +507,8 @@ if (isRelayMode) {
             connectionStatus = 'DISCONNECTED';
             broadcastStatus();
             sock = null;
+        } finally {
+            _initInProgress = false;
         }
     }
 
@@ -477,7 +534,7 @@ if (isRelayMode) {
             }
         }
 
-        // Wait up to 10 seconds for socket state to stabilize (instead of 45s which causes HTTP timeout)
+        // Wait up to 10 seconds for socket state to stabilize
         for (let i = 0; i < 20; i++) {
             if (connectionStatus === 'QR_READY' || connectionStatus === 'CONNECTED' || (sock && connectionStatus === 'CONNECTING')) break;
             await new Promise(r => setTimeout(r, 500));
@@ -578,7 +635,7 @@ if (isRelayMode) {
                 }
                 primaryMsg = sentMsg;
 
-                // Send remaining files in parallel (user chose speed over order)
+                // Send remaining files in parallel
                 const remainderSends = files.slice(1).map(async (fi) => {
                     if (!fs.existsSync(fi.path)) return;
                     const extraData = fs.readFileSync(fi.path);
@@ -607,7 +664,6 @@ if (isRelayMode) {
             const msgToPin = primaryMsg || sentMsg;
             if (options.pin && msgToPin?.key) {
                 try {
-                    // Brief pause to allow WhatsApp servers to register the message before pinning
                     await new Promise(resolve => setTimeout(resolve, 500));
                     const pinKey = (typeof options.pin === 'object' && options.pin.key) ? options.pin.key : msgToPin.key;
                     const pinDuration = Number(options.pinDuration || (typeof options.pin === 'object' && options.pin.time)) || 604800;
@@ -729,7 +785,18 @@ if (isRelayMode) {
         connectionStatus = 'DISCONNECTED';
         isMockMode = false;
         broadcastStatus();
-        initWhatsApp();
+
+        // Re-initialize WhatsApp after clearing
+        try {
+            await initWhatsApp();
+        } catch (err) {
+            appLogger.error({ err: err.message }, 'WhatsApp re-initialization failed after clear session');
+        }
+    }
+
+    async function forceReconnect() {
+        appLogger.info('Force reconnecting WhatsApp...');
+        await clearSession();
     }
 
     async function destroyWhatsApp() {
@@ -765,6 +832,7 @@ if (isRelayMode) {
         setWsBroadcaster,
         restartWhatsApp,
         clearSession,
+        forceReconnect,
         destroyWhatsApp,
         requestPairingCode
     };
