@@ -86,17 +86,24 @@ function App() {
       healthUrl = window.location.origin + healthUrl;
     }
 
+    // Only show wakeup toast in development or when explicitly needed
+    const isProduction = import.meta.env.PROD;
+    
     let toastId: string | undefined;
+    let showWakeupToastTimer: ReturnType<typeof setTimeout> | undefined;
 
-    const showWakeupToastTimer = setTimeout(() => {
-      toastId = toast.loading('Waking up the server... Please wait (up to 50s)...', {
-        duration: 999999
-      });
-    }, 1500);
+    const fetchHealth = async () => {
+      if (!isProduction) {
+        showWakeupToastTimer = setTimeout(() => {
+          toastId = toast.loading('Waking up the server... Please wait (up to 50s)...', {
+            duration: 999999
+          });
+        }, 1500);
+      }
 
-    fetch(healthUrl)
-      .then(res => {
-        clearTimeout(showWakeupToastTimer);
+      try {
+        const res = await fetch(healthUrl);
+        if (showWakeupToastTimer) clearTimeout(showWakeupToastTimer);
         if (res.ok) {
           if (toastId) {
             toast.success('Server is online and ready!', { id: toastId, duration: 3000 });
@@ -106,13 +113,15 @@ function App() {
             toast.error('Server is still loading. Please refresh.', { id: toastId });
           }
         }
-      })
-      .catch(() => {
-        clearTimeout(showWakeupToastTimer);
+      } catch {
+        if (showWakeupToastTimer) clearTimeout(showWakeupToastTimer);
         if (toastId) {
           toast.error('Failed to connect to server. Please refresh.', { id: toastId });
         }
-      });
+      }
+    };
+
+    fetchHealth();
   }, []);
 
   return (

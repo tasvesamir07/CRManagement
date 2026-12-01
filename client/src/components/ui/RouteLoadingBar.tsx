@@ -8,7 +8,7 @@ NProgress.configure({
   speed: 200,
   trickleSpeed: 100,
   minimum: 0.1,
-  parent: '#app', // Attach to app root instead of body
+  parent: '#root', // Attach to app root instead of body
 });
 
 export const RouteLoadingBar = () => {
